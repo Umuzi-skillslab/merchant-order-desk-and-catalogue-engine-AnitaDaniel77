@@ -2,21 +2,16 @@ package com.paynestsystem.providers;
 
 import com.paynestsystem.domain.Transaction;
 
-/**
- * External payment rail / PSP abstraction (Capstone 3 — students implement integration).
- */
+// A payment rail the engine can send a transaction to.
 public interface PaymentProvider {
 
-    /**
-     * Attempts to process the transaction through this provider.
-     *
-     * @param transaction the transaction to process
-     * @return true if processing succeeded (placeholder contract)
-     */
-    boolean process(Transaction transaction);
+    // Unique name, used by the engine and in the logs
+    String name();
 
-    /**
-     * @return true if this provider is currently available for routing
-     */
+    // True when the provider is switched on and can take payments
     boolean isAvailable();
+
+    // Processes the payment, throws a ProviderException when it cannot
+    boolean process(Transaction transaction);
 }
+
