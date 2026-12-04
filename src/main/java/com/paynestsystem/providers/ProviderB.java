@@ -2,10 +2,10 @@ package com.paynestsystem.providers;
 
 import com.paynestsystem.domain.Transaction;
 
-/**
- * Placeholder provider B (Capstone 3 — replace with real API client, timeouts, retries).
- */
+// Simulated provider B, real behaviour comes in Step 4.
 public class ProviderB extends BasePaymentProvider {
+
+    public static final String NAME = "PROVIDER_B"; // the one spelling used everywhere
 
     @Override
     public boolean process(Transaction transaction) {
