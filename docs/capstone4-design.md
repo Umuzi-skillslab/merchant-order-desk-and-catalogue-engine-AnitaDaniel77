@@ -85,4 +85,19 @@ the provider choice.
   caught when routing (recorded as `skipped` with "is not registered").
 - Velocity is grouped by bank because the brief has no customer or merchant field. In a real
   system it would be per customer or card, otherwise busy banks look risky.
-- History is in
+- History is in memory, so it is lost when the program stops. `TransactionHistory` is an
+  interface, so a database version can replace it without touching the evaluator.
+- Fallback is a single provider. A list of fallbacks would need a documented order of its own.
+- Availability is a simple switch. Real providers need timeouts, retries and an idempotency key
+  (a unique id per transaction, which Transaction does not have yet) so a retried payment is
+  not charged twice.
+
+## Where Provider C plugs in
+
+1. Add `PROVIDER_C` and its bank list to the map in `RoutingConfig`.
+2. Add `ProviderC extends BasePaymentProvider` with a `NAME` constant.
+3. Add a rule that targets `ProviderC.NAME` with a priority in a free gap (for example 15),
+   and register the provider and rule where the engine is built (`RoutingDemo`).
+
+`DefaultRoutingEngine` does not change. The test
+`providerCPlugsInWithAConfigEntryAndOneRule` proves this with a test-only Provider C.
