@@ -9,7 +9,9 @@ and there is no single reliable way to calculate what a customer owes.
 
 This project solves that by building a minimal commerce kernel in plain Java 21:
 products with prices, customers, orders with line items, a printed order summary,
-and (Capstone 3) one checkout path that accepts any payment rail.
+(Capstone 3) one checkout path that accepts any payment rail, and (Capstone 4) a routing
+engine that picks a payment provider for each transaction with an explainable reason,
+plus a basic risk score.
 No frameworks, no database, just solid Java objects a developer can extend later.
 
 ## Prerequisites
@@ -17,7 +19,9 @@ No frameworks, no database, just solid Java objects a developer can extend later
 - Java 21
 - Apache Maven 3.9+
 
-## How to Run the Demo
+## How to Run the Demos
+
+### Order checkout demo (Capstones 1 to 3)
 
 Open your terminal in the project folder and run:
 
@@ -30,27 +34,54 @@ the payment rail, the amount charged and an order completed line.
 To try another rail, change one line in PayNestApplication:
 `new CardPayment()` to `new EftPayment()`, `new WalletPayment()` or `new CashOnDeliveryPayment()`.
 
+### Routing and risk demo (Capstone 4)
+
+Compile first, then run RoutingDemo directly (the pom's exec plugin is fixed to the checkout demo):
+
+    mvn compile
+    java -cp target/classes com.paynestsystem.app.RoutingDemo
+
+It runs seven scenarios in time order and prints one `[ROUTE]` line for each:
+
+| # | Scenario | Expected result |
+|---|---|---|
+| 1 | R120.00 at CAPITEC | PROVIDER_B, fallback false |
+| 2 | R7500.00 at FNB | PROVIDER_A, risk MEDIUM (amount) |
+| 3 | R80.00 at AFRICAN_BANK | no provider, fallback false, reason names the bank |
+| 4 | R250.00 at ABSA | PROVIDER_A, fallback true (PROVIDER_B does not support ABSA) |
+| 5 | PROVIDER_B switched off, R300.00 at CAPITEC | PROVIDER_A, fallback true (PROVIDER_B unavailable) |
+| 6 | Third CAPITEC attempt in 10 minutes | risk MEDIUM (velocity) |
+| 7 | Both providers switched off | no provider, fallback false |
+
 ## How to Run the Tests
 
     mvn test
 
-You should see 20 tests pass with no failures: the 8 from Capstone 1, three payment rail tests
-(all four rails, bad amounts rejected, tap to pay only on card and wallet), two wallet balance
-tests (a payment above the balance fails, and the balance goes down after a payment), two card
-CVV tests (a 3 digit CVV is accepted, a bad one is rejected) and five checkout tests (amount
-charged equals the order total, a failed payment, a new rail added without touching Order, and
-a null payment method).
+You should see 70 tests pass with no failures. They cover the order model (Capstone 1),
+the payment rails and checkout (Capstone 3, including the console messages and the exact
+wallet balance), and Capstone 4: Transaction money and validation, RoutingConfig values and
+validation, provider availability and typed failures, each rule's predicate and the 500.00 /
+500.01 boundary, rule priority, the alphabetical tie-break, unsupported bank, fallback, provider
+outages, Provider C plugging in, risk amount tiers and velocity (including the window edge),
+the exact log line format, and the demo scenarios.
 
 ## Project Structure
 
-The code is organised into four packages:
+The code is organised into nine packages:
 
-- domain: the core business objects: Product, Customer, OrderItem, Order, OrderPresenter
+- domain: the core business objects: Product, Customer, OrderItem, Order, OrderPresenter, Transaction
 - service: OrderService creates orders and adds items
 - payment: the PaymentMethod interface, the TapToPay ability, AbstractPaymentMethod (parent class), CardPayment, EftPayment, WalletPayment, CashOnDeliveryPayment and PaymentProcessor
-- app: PayNestApplication runs the demo from the command line
+- config: RoutingConfig, the one place for every routing and risk threshold and bank list
+- providers: PaymentProvider, BasePaymentProvider, ProviderA, ProviderB and the typed failures (ProviderException, ProviderUnavailableException, ProviderRejectedException)
+- rules: RoutingRule, RuleType, AbstractRoutingRule, BankSupportRule, AmountRoutingRule, FallbackRule
+- routing: RoutingEngine, DefaultRoutingEngine, RouteDecision, DecisionLogger
+- risk: RiskEvaluator, BasicRiskEvaluator, RiskLevel, RiskAssessment, TransactionHistory, InMemoryTransactionHistory
+- app: PayNestApplication (checkout demo) and RoutingDemo (routing and risk demo)
 
-The class diagram for the payment layer is in docs/class-diagram.md.
+Class diagrams for the payment layer and the routing layer are in docs/class-diagram.md.
+The Capstone 4 design note (rule timeline, decision traces, sample log, trade-offs and where
+Provider C plugs in) is in docs/capstone4-design.md.
 
 ## Design Decisions
 
@@ -94,6 +125,61 @@ The class diagram for the payment layer is in docs/class-diagram.md.
   specifies, so the BigDecimal order total is converted once at checkout (money maths in the
   order stays BigDecimal)
 
+## Routing Rules (Capstone 4)
+
+The rules are written down here so nothing is assumed. Lower priority runs first. When two
+rules have the same priority, the rule id decides in alphabetical order. The engine sorts the
+rules itself, so the order they are passed in does not matter.
+
+| Priority | Rule id | Stage | Matches when | Target |
+|---|---|---|---|---|
+| 0 | BANK_SUPPORT | Gate | at least one provider supports the bank | none |
+| 10 | SMALL_AMOUNT | Primary | amount <= R500.00 | PROVIDER_B |
+| 20 | LARGE_AMOUNT | Primary | amount > R500.00 | PROVIDER_A |
+| 100 | FALLBACK | Fallback | the fallback provider supports the bank | PROVIDER_A |
+
+How a decision is made:
+
+1. If the gate fails, there is no provider, fallbackUsed is false, and the reason names the bank.
+2. Primary rules run in order. The first one that matches and whose provider is registered,
+   supports the bank and is available wins. A matching rule whose provider cannot be used is
+   recorded as `skipped` and the problem is kept.
+3. Fallback is only tried when the bank is supported but no primary provider qualified. It sets
+   fallbackUsed to true and the reason lists why the primary providers were not used.
+4. If the fallback provider cannot be used either, there is no provider and fallbackUsed is false.
+
+Providers are found by name, never by their position in a list, so there is no first-in-list
+default. Every decision lists each rule it looked at with `match`, `no-match` or `skipped`.
+
+Configured defaults (RoutingConfig.defaults()):
+
+| Setting | Value |
+|---|---|
+| Small payment limit | R500.00 (inclusive) |
+| PROVIDER_A banks | ABSA, CAPITEC, FNB, NEDBANK, STANDARD_BANK, TYMEBANK |
+| PROVIDER_B banks | CAPITEC, FNB, TYMEBANK |
+| Fallback provider | PROVIDER_A |
+| Risk amount tiers | MEDIUM from R5000.00, HIGH from R20000.00 |
+| Velocity | 10 minute window, MEDIUM from 3 attempts, HIGH from 5 |
+
+Risk is the higher of the amount tier and the velocity tier, and each tier adds a reason.
+Velocity counts this attempt plus earlier attempts for the same bank inside the window
+(both edges included). Risk is logged with the decision and does not change the provider.
+
+Each decision is logged as one line, for example:
+
+    [ROUTE] at=2026-12-04T08:03:00Z bank=ABSA amount=R250.00 risk=LOW provider=PROVIDER_A fallback=true rules=[BANK_SUPPORT=match, SMALL_AMOUNT=skipped, LARGE_AMOUNT=no-match, FALLBACK=match] reason="Fallback to PROVIDER_A because PROVIDER_B does not support ABSA"
+
+Capstone 4 assumptions:
+
+- Bank names are trimmed and stored in capitals, so " capitec " and "CAPITEC" are the same bank
+- Money is BigDecimal with two decimals. A double is only accepted at the boundary
+  (Transaction.fromDouble) and converted once
+- Providers are simulated: a provider succeeds unless it is switched off (ProviderUnavailableException)
+  or does not support the bank (ProviderRejectedException)
+- There is no customer or merchant field, so velocity is counted per bank
+- History is kept in memory and is lost when the program stops
+
 ## Why an interface instead of one big method
 
 A single checkout method would need an if or switch branch for every payment type, so each
@@ -119,3 +205,16 @@ to strengthen a few areas beyond the original submission:
 Capstone 3 then added the payment layer and checkout flow on top of this model, and
 Hilbert's SME session feedback shaped the parent class and the TapToPay ability. His review
 then led to the wallet balance rule and the card CVV check, each with its own tests.
+
+Before starting Capstone 4, the Capstone 3 review feedback from Muzi was applied:
+
+- The wallet balance is now BigDecimal, so 1.00 minus 0.10 minus 0.20 leaves exactly 0.70
+- Money in payment messages is printed with toPlainString, so it shows R12700.00 on every
+  computer instead of R12700,00 on a South African locale
+- An order with no items can no longer be checked out
+- New tests capture the console and check the exact payment messages for each rail
+
+Capstone 4 also follows Hilbert's clarifications: rules only evaluate a Transaction and the
+engine picks the provider, rules are kept separate from the payment methods, there are no
+location or merchant fields, every rule is written down above, and providers being down is
+handled through the availability switch and the fallback.
