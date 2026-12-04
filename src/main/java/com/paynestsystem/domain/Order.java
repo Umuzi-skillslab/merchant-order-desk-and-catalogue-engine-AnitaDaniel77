@@ -71,3 +71,5 @@ public class Order {
         PaymentProcessor processor = new PaymentProcessor();
         return processor.processPayment(paymentMethod, total.doubleValue()); // brief's contract takes a double
     }
+
+}
