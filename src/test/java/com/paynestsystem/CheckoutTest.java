@@ -99,6 +99,17 @@ class CheckoutTest {
         assertTrue(orderWithItems().checkout(new BuyNowPayLaterPayment()));
     }
 
+        @Test
+    void emptyOrderCannotBeCheckedOut() {
+        Order empty = new Order(2, customer);
+        RecordingPayment recorder = new RecordingPayment();
+
+        IllegalStateException error = assertThrows(IllegalStateException.class, () -> empty.checkout(recorder));
+
+        assertEquals("Cannot check out an empty order.", error.getMessage());
+        assertEquals(0.0, recorder.chargedAmount); // the rail was never called
+    }
+
     @Test
     void nullPaymentMethodIsRejected() {
         assertThrows(IllegalArgumentException.class, () -> orderWithItems().checkout(null));

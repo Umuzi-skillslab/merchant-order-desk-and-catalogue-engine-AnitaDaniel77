@@ -9,7 +9,7 @@ public class PaymentProcessor {
 
         if (success) {
             System.out.println("Payment successful via " + method.getPaymentType());
-            System.out.println("Amount: R" + String.format("%.2f", amount));
+            System.out.println("Amount: " + AbstractPaymentMethod.rand(amount)); // same money format as the rails
         } else {
             System.out.println("Payment failed via " + method.getPaymentType());
         }

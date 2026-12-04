@@ -58,19 +58,16 @@ public class Order {
         return total;
     }
 
-    // Capstone 3: one checkout path for every payment rail.
+       // Capstone 3: one checkout path for every payment rail.
     // Order only knows the PaymentMethod interface, never CardPayment or EftPayment.
     public boolean checkout(PaymentMethod paymentMethod) {
         if (paymentMethod == null) {
             throw new IllegalArgumentException("Payment method cannot be null.");
         }
+        if (items.isEmpty()) {
+            throw new IllegalStateException("Cannot check out an empty order."); // nothing to pay for, so no rail is called
+        }
         BigDecimal total = calculateTotal(); // same total as Capstone 1, worked out once
         PaymentProcessor processor = new PaymentProcessor();
         return processor.processPayment(paymentMethod, total.doubleValue()); // brief's contract takes a double
     }
-
-    // CHANGE: printSummary() removed from here entirely printing
-    // is not the domain object's job. It now lives in a separate
-    // OrderPresenter class (see OrderPresenter.java), so Order stays
-    // focused purely on business data and rules
-}
