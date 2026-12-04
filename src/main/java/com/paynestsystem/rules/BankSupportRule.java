@@ -1,19 +1,25 @@
 package com.paynestsystem.rules;
 
+import com.paynestsystem.config.RoutingConfig;
 import com.paynestsystem.domain.Transaction;
 
-/**
- * Example rule based on bank / rail support (Capstone 3 — students maintain allow-lists).
- */
+// Gate rule: the bank must be supported by at least one configured provider.
 public class BankSupportRule extends AbstractRoutingRule {
 
-    public BankSupportRule(int priority) {
-        super(priority);
+    public static final String ID = "BANK_SUPPORT";
+    public static final int PRIORITY = 0; // always checked first
+
+    public BankSupportRule(RoutingConfig config) {
+        super(ID, PRIORITY, RuleType.GATE, null, config);
     }
 
     @Override
     public boolean matches(Transaction transaction) {
-        // TODO: Check transaction.getBank() against supported banks per provider
-        return false;
+        return config.isBankSupportedByAnyProvider(transaction.getBank());
+    }
+
+    @Override
+    public String description() {
+        return "bank must be supported by at least one provider";
     }
 }

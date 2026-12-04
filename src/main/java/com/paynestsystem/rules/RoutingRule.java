@@ -2,21 +2,24 @@ package com.paynestsystem.rules;
 
 import com.paynestsystem.domain.Transaction;
 
-/**
- * A rule that may influence which payment provider is selected (Capstone 3).
- */
+// One routing rule: it looks at a transaction and says yes or no. The engine picks the provider.
 public interface RoutingRule {
 
-    /**
-     * @param transaction the transaction being routed
-     * @return true if this rule applies to the transaction
-     */
-    boolean matches(Transaction transaction);
+    // Short unique id shown in the decision and the log, e.g. SMALL_AMOUNT
+    String id();
 
-    /**
-     * Lower numbers typically mean higher priority (students define policy).
-     *
-     * @return priority value for ordering rules
-     */
+    // Lower number runs first
     int priority();
+
+    // GATE, PRIMARY or FALLBACK
+    RuleType type();
+
+    // Provider this rule points to, or null for a gate rule
+    String targetProvider();
+
+    // Plain sentence explaining what the rule checks
+    String description();
+
+    // True when the rule applies to this transaction
+    boolean matches(Transaction transaction);
 }
