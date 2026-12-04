@@ -2,14 +2,14 @@ package com.paynestsystem.risk;
 
 import com.paynestsystem.domain.Transaction;
 
-/**
- * Evaluates risk for a transaction (Capstone 3 — students implement scoring).
- */
+// Scores how risky a transaction is.
 public interface RiskEvaluator {
 
-    /**
-     * @param transaction the transaction to assess
-     * @return assessed risk level
-     */
-    RiskLevel evaluate(Transaction transaction);
+    // Full result: level plus reasons
+    RiskAssessment assess(Transaction transaction);
+
+    // Shortcut when only the level is needed
+    default RiskLevel evaluate(Transaction transaction) {
+        return assess(transaction).getLevel();
+    }
 }

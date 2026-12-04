@@ -1,10 +1,16 @@
 package com.paynestsystem.risk;
 
-/**
- * Coarse risk classification for a transaction (Capstone 3 — students implement criteria).
- */
+// Risk of a transaction, listed from lowest to highest.
 public enum RiskLevel {
     LOW,
     MEDIUM,
-    HIGH
+    HIGH;
+
+    // Returns whichever of the two levels is more serious
+    public RiskLevel higherOf(RiskLevel other) {
+        if (other.ordinal() > this.ordinal()) {
+            return other;
+        }
+        return this;
+    }
 }
