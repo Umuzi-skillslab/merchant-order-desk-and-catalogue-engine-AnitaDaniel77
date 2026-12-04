@@ -31,6 +31,11 @@ public abstract class BasePaymentProvider implements PaymentProvider {
         return available;
     }
 
+        @Override
+    public boolean supportsBank(String bank) {
+        return supportedBanks.contains(bank);
+    }
+
     // The toggle used by tests and the demo to simulate an outage
     public void setAvailable(boolean available) {
         this.available = available;
@@ -41,7 +46,7 @@ public abstract class BasePaymentProvider implements PaymentProvider {
         if (!available) {
             throw new ProviderUnavailableException(name);
         }
-        if (!supportedBanks.contains(transaction.getBank())) {
+                if (!supportsBank(transaction.getBank())) {
             throw new ProviderRejectedException(name, transaction.getBank() + " is not supported");
         }
         return true; // simulated success

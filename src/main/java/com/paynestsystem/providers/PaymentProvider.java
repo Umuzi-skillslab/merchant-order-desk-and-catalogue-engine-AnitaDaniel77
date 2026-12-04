@@ -11,6 +11,9 @@ public interface PaymentProvider {
     // True when the provider is switched on and can take payments
     boolean isAvailable();
 
+        // True when this provider can process payments for this bank
+    boolean supportsBank(String bank);
+
     // Processes the payment, throws a ProviderException when it cannot
     boolean process(Transaction transaction);
 }
