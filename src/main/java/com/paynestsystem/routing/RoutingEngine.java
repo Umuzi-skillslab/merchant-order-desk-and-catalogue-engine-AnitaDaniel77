@@ -2,14 +2,9 @@ package com.paynestsystem.routing;
 
 import com.paynestsystem.domain.Transaction;
 
-/**
- * Chooses a payment provider for a transaction using configured rules (Capstone 3).
- */
+// Chooses a payment provider for a transaction by running the routing rules.
 public interface RoutingEngine {
 
-    /**
-     * @param transaction the transaction to route
-     * @return the routing decision (provider, audit trail, fallback flag)
-     */
+    // Returns the decision: provider (or none), reason, rules applied in order, fallback flag
     RouteDecision route(Transaction transaction);
 }
