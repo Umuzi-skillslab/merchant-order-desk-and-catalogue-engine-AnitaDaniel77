@@ -80,7 +80,7 @@ public class DefaultRoutingEngine implements RoutingEngine {
                 problems.add(problem);
                 continue;
             }
-                       trail.add(rule.id() + "=" + MATCH);
+            trail.add(rule.id() + "=" + MATCH);
             String reason = rule.description();
             if (!problems.isEmpty()) {
                 reason = reason + " (skipped earlier: " + String.join("; ", problems) + ")"; // keep the earlier skip in the record

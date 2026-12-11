@@ -59,7 +59,7 @@ class RoutingRuleTest {
 
     @Test
     void prioritiesFollowTheDocumentedOrder() {
-                int small = AmountRoutingRule.smallPayments(config).priority();
+        int small = AmountRoutingRule.smallPayments(config).priority();
         int large = AmountRoutingRule.largePayments(config).priority();
         assertTrue(BankSupportRule.PRIORITY < small);
         assertTrue(small < large);

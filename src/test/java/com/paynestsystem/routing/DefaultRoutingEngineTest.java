@@ -172,7 +172,7 @@ class DefaultRoutingEngineTest {
         assertFalse(decision.isFallbackUsed());
     }
 
-        @Test
+    @Test
     void customConfigMovesTheLimitAndSwapsTheProviders() {
         RoutingConfig custom = new RoutingConfig(new BigDecimal("1000.00"),
                 ProviderA.NAME, 10, ProviderB.NAME, 20,
