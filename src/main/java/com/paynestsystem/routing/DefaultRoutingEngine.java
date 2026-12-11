@@ -80,8 +80,12 @@ public class DefaultRoutingEngine implements RoutingEngine {
                 problems.add(problem);
                 continue;
             }
-            trail.add(rule.id() + "=" + MATCH);
-            return new RouteDecision(providers.get(rule.targetProvider()), rule.description(), trail, false);
+                       trail.add(rule.id() + "=" + MATCH);
+            String reason = rule.description();
+            if (!problems.isEmpty()) {
+                reason = reason + " (skipped earlier: " + String.join("; ", problems) + ")"; // keep the earlier skip in the record
+            }
+            return new RouteDecision(providers.get(rule.targetProvider()), reason, trail, false);
         }
         if (problems.isEmpty()) {
             problems.add("no primary rule matched");

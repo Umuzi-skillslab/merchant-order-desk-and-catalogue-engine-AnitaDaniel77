@@ -138,6 +138,19 @@ class DefaultRoutingEngineTest {
         assertEquals(ProviderB.NAME, decision.getProviderName()); // ALPHA comes before BETA
         assertEquals(List.of("ALPHA=match"), decision.getAppliedRules());
     }
+        @Test
+    void laterPrimaryWinReasonAlsoNamesEarlierSkippedProvider() {
+        RoutingRule alpha = new AlwaysRule("ALPHA", 10, ProviderB.NAME, config);
+        RoutingRule beta = new AlwaysRule("BETA", 20, ProviderA.NAME, config);
+        DefaultRoutingEngine customEngine = new DefaultRoutingEngine(List.of(alpha, beta), List.of(providerA, providerB));
+        providerB.setAvailable(false);
+
+        RouteDecision decision = customEngine.route(tx("120.00", "CAPITEC"));
+        assertEquals(ProviderA.NAME, decision.getProviderName());
+        assertFalse(decision.isFallbackUsed());
+        assertEquals(List.of("ALPHA=skipped", "BETA=match"), decision.getAppliedRules());
+        assertEquals("BETA routes to PROVIDER_A (skipped earlier: PROVIDER_B is unavailable)", decision.getReason());
+    }
 
     @Test
     void providerCPlugsInWithAConfigEntryAndOneRule() {
