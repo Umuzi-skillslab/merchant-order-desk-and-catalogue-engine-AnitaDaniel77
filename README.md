@@ -57,13 +57,15 @@ It runs seven scenarios in time order and prints one `[ROUTE]` line for each:
 
     mvn test
 
-You should see 70 tests pass with no failures. They cover the order model (Capstone 1),
+You should see 74 tests pass with no failures. They cover the order model (Capstone 1),
 the payment rails and checkout (Capstone 3, including the console messages and the exact
-wallet balance), and Capstone 4: Transaction money and validation, RoutingConfig values and
-validation, provider availability and typed failures, each rule's predicate and the 500.00 /
-500.01 boundary, rule priority, the alphabetical tie-break, unsupported bank, fallback, provider
-outages, Provider C plugging in, risk amount tiers and velocity (including the window edge),
-the exact log line format, and the demo scenarios.
+wallet balance), and Capstone 4: Transaction money and validation (including an amount that
+rounds to R0.00), RoutingConfig values and validation, provider availability and typed failures,
+each rule's predicate and the 500.00 / 500.01 boundary, rule priority, the alphabetical tie-break,
+unsupported bank, fallback, provider outages, a later primary rule naming the provider skipped
+before it, a custom config that moves the limit to R1000.00 and swaps the providers, Provider C
+plugging in, risk amount tiers and velocity (including the window edge), the exact log line
+format with risk reasons, and the demo scenarios.
 
 ## Project Structure
 
@@ -72,7 +74,7 @@ The code is organised into nine packages:
 - domain: the core business objects: Product, Customer, OrderItem, Order, OrderPresenter, Transaction
 - service: OrderService creates orders and adds items
 - payment: the PaymentMethod interface, the TapToPay ability, AbstractPaymentMethod (parent class), CardPayment, EftPayment, WalletPayment, CashOnDeliveryPayment and PaymentProcessor
-- config: RoutingConfig, the one place for every routing and risk threshold and bank list
+- config: RoutingConfig, the one place for every routing and risk threshold, routing target, rule priority and bank list
 - providers: PaymentProvider, BasePaymentProvider, ProviderA, ProviderB and the typed failures (ProviderException, ProviderUnavailableException, ProviderRejectedException)
 - rules: RoutingRule, RuleType, AbstractRoutingRule, BankSupportRule, AmountRoutingRule, FallbackRule
 - routing: RoutingEngine, DefaultRoutingEngine, RouteDecision, DecisionLogger
@@ -138,12 +140,17 @@ rules itself, so the order they are passed in does not matter.
 | 20 | LARGE_AMOUNT | Primary | amount > R500.00 | PROVIDER_A |
 | 100 | FALLBACK | Fallback | the fallback provider supports the bank | PROVIDER_A |
 
+The SMALL_AMOUNT and LARGE_AMOUNT priorities and targets come from RoutingConfig; the table
+shows the defaults. Primary priorities must be between 1 and 99, so the gate always runs first
+and the fallback always runs last.
+
 How a decision is made:
 
 1. If the gate fails, there is no provider, fallbackUsed is false, and the reason names the bank.
 2. Primary rules run in order. The first one that matches and whose provider is registered,
    supports the bank and is available wins. A matching rule whose provider cannot be used is
-   recorded as `skipped` and the problem is kept.
+   recorded as `skipped` and the problem is kept. If a later primary rule wins, its reason also
+   names the earlier problem, for example "(skipped earlier: PROVIDER_B is unavailable)".
 3. Fallback is only tried when the bank is supported but no primary provider qualified. It sets
    fallbackUsed to true and the reason lists why the primary providers were not used.
 4. If the fallback provider cannot be used either, there is no provider and fallbackUsed is false.
@@ -156,6 +163,8 @@ Configured defaults (RoutingConfig.defaults()):
 | Setting | Value |
 |---|---|
 | Small payment limit | R500.00 (inclusive) |
+| Small payments | PROVIDER_B, priority 10 |
+| Large payments | PROVIDER_A, priority 20 |
 | PROVIDER_A banks | ABSA, CAPITEC, FNB, NEDBANK, STANDARD_BANK, TYMEBANK |
 | PROVIDER_B banks | CAPITEC, FNB, TYMEBANK |
 | Fallback provider | PROVIDER_A |
@@ -164,17 +173,20 @@ Configured defaults (RoutingConfig.defaults()):
 
 Risk is the higher of the amount tier and the velocity tier, and each tier adds a reason.
 Velocity counts this attempt plus earlier attempts for the same bank inside the window
-(both edges included). Risk is logged with the decision and does not change the provider.
+(both edges included). The risk level and its reasons are part of the same audit line as the
+decision. Risk does not change the provider.
 
 Each decision is logged as one line, for example:
 
-    [ROUTE] at=2026-12-04T08:03:00Z bank=ABSA amount=R250.00 risk=LOW provider=PROVIDER_A fallback=true rules=[BANK_SUPPORT=match, SMALL_AMOUNT=skipped, LARGE_AMOUNT=no-match, FALLBACK=match] reason="Fallback to PROVIDER_A because PROVIDER_B does not support ABSA"
+    [ROUTE] at=2026-12-04T08:03:00Z bank=ABSA amount=R250.00 risk=LOW provider=PROVIDER_A fallback=true rules=[BANK_SUPPORT=match, SMALL_AMOUNT=skipped, LARGE_AMOUNT=no-match, FALLBACK=match] reason="Fallback to PROVIDER_A because PROVIDER_B does not support ABSA" riskReasons="amount R250.00 below R5000.00; 1 attempt(s) for ABSA in 10 min"
 
 Capstone 4 assumptions:
 
 - Bank names are trimmed and stored in capitals, so " capitec " and "CAPITEC" are the same bank
 - Money is BigDecimal with two decimals. A double is only accepted at the boundary
   (Transaction.fromDouble) and converted once
+- An amount is rounded to cents before it is checked, so anything that rounds to R0.00 is
+  rejected and the smallest accepted amount is R0.01
 - Providers are simulated: a provider succeeds unless it is switched off (ProviderUnavailableException)
   or does not support the bank (ProviderRejectedException)
 - There is no customer or merchant field, so velocity is counted per bank

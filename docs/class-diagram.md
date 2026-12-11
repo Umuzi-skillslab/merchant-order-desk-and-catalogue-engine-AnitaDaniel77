@@ -90,7 +90,7 @@ classDiagram
 How the pieces work together (in words, no arrows):
 
 - DefaultRoutingEngine holds the rules and the providers. It runs the rules and returns a RouteDecision.
-- Every rule reads its thresholds from RoutingConfig.
+- Every rule reads its thresholds, target provider and priority from RoutingConfig.
 - BasicRiskEvaluator reads RoutingConfig and TransactionHistory and returns a RiskAssessment.
-- DecisionLogger turns a Transaction, RouteDecision and RiskAssessment into one log line.
+- DecisionLogger turns a Transaction, RouteDecision and RiskAssessment (level and reasons) into one log line.
 - RoutingDemo builds all of this and runs the scenarios.
