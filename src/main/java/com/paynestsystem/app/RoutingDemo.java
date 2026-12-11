@@ -72,8 +72,7 @@ public class RoutingDemo {
 
         RiskAssessment risk = riskEvaluator.assess(transaction);
         RouteDecision decision = engine.route(transaction);
-        logger.log(transaction, decision, risk);
-        System.out.println("   risk reasons: " + risk.getReasons());
+                logger.log(transaction, decision, risk); // risk reasons are now part of the audit line
 
         if (decision.hasProvider()) {
             try {

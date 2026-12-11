@@ -17,7 +17,7 @@ public class DecisionLogger {
                 + " reason=\"" + decision.getReason() + "\"";
     }
 
-    // Line with the risk level added after the amount
+    // Line with the risk level after the amount and the risk reasons at the end, so the record says why
     public String format(Transaction transaction, RouteDecision decision, RiskAssessment risk) {
         return "[ROUTE] at=" + transaction.getTimestamp()
                 + " bank=" + transaction.getBank()
@@ -26,7 +26,8 @@ public class DecisionLogger {
                 + " provider=" + decision.getProviderName()
                 + " fallback=" + decision.isFallbackUsed()
                 + " rules=" + decision.getAppliedRules()
-                + " reason=\"" + decision.getReason() + "\"";
+                + " reason=\"" + decision.getReason() + "\""
+                + " riskReasons=\"" + String.join("; ", risk.getReasons()) + "\"";
     }
 
     public void log(Transaction transaction, RouteDecision decision) {

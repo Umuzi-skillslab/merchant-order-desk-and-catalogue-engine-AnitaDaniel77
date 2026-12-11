@@ -44,7 +44,7 @@ class DecisionLoggerTest {
     }
 
     @Test
-    void riskLevelIsAddedAfterTheAmount() {
+    void riskLevelAndRiskReasonsArePartOfTheAuditLine() {
         Transaction tx = new Transaction(new BigDecimal("120.00"), "CAPITEC", NOW);
         RouteDecision decision = new RouteDecision(new ProviderB(RoutingConfig.defaults()),
                 "amount <= R500.00 routes to PROVIDER_B", List.of("BANK_SUPPORT=match", "SMALL_AMOUNT=match"), false);
@@ -52,7 +52,24 @@ class DecisionLoggerTest {
 
         assertEquals("[ROUTE] at=2026-12-04T08:00:00Z bank=CAPITEC amount=R120.00 risk=LOW provider=PROVIDER_B"
                 + " fallback=false rules=[BANK_SUPPORT=match, SMALL_AMOUNT=match]"
-                + " reason=\"amount <= R500.00 routes to PROVIDER_B\"",
+                + " reason=\"amount <= R500.00 routes to PROVIDER_B\""
+                + " riskReasons=\"amount R120.00 below R5000.00\"",
+                logger.format(tx, decision, risk));
+    }
+
+    @Test
+    void everyRiskReasonIsKeptInTheAuditLine() {
+        Transaction tx = new Transaction(new BigDecimal("6000.00"), "FNB", NOW);
+        RouteDecision decision = new RouteDecision(new ProviderA(RoutingConfig.defaults()),
+                "amount > R500.00 routes to PROVIDER_A",
+                List.of("BANK_SUPPORT=match", "SMALL_AMOUNT=no-match", "LARGE_AMOUNT=match"), false);
+        RiskAssessment risk = new RiskAssessment(RiskLevel.MEDIUM,
+                List.of("amount R6000.00 >= R5000.00", "3 attempt(s) for FNB in 10 min >= 3"));
+
+        assertEquals("[ROUTE] at=2026-12-04T08:00:00Z bank=FNB amount=R6000.00 risk=MEDIUM provider=PROVIDER_A"
+                + " fallback=false rules=[BANK_SUPPORT=match, SMALL_AMOUNT=no-match, LARGE_AMOUNT=match]"
+                + " reason=\"amount > R500.00 routes to PROVIDER_A\""
+                + " riskReasons=\"amount R6000.00 >= R5000.00; 3 attempt(s) for FNB in 10 min >= 3\"",
                 logger.format(tx, decision, risk));
     }
 }
