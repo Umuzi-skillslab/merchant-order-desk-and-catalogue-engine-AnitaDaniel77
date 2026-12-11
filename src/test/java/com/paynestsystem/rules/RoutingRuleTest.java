@@ -59,9 +59,11 @@ class RoutingRuleTest {
 
     @Test
     void prioritiesFollowTheDocumentedOrder() {
-        assertTrue(BankSupportRule.PRIORITY < AmountRoutingRule.SMALL_PRIORITY);
-        assertTrue(AmountRoutingRule.SMALL_PRIORITY < AmountRoutingRule.LARGE_PRIORITY);
-        assertTrue(AmountRoutingRule.LARGE_PRIORITY < FallbackRule.PRIORITY);
+                int small = AmountRoutingRule.smallPayments(config).priority();
+        int large = AmountRoutingRule.largePayments(config).priority();
+        assertTrue(BankSupportRule.PRIORITY < small);
+        assertTrue(small < large);
+        assertTrue(large < FallbackRule.PRIORITY);
     }
 
     @Test

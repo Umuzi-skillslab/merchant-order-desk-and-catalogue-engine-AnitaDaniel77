@@ -2,16 +2,12 @@ package com.paynestsystem.rules;
 
 import com.paynestsystem.config.RoutingConfig;
 import com.paynestsystem.domain.Transaction;
-import com.paynestsystem.providers.ProviderA;
-import com.paynestsystem.providers.ProviderB;
 
-// Primary rule on amount: small payments go to Provider B, larger ones to Provider A.
+// Primary rule on amount: small and large payments go to the providers named in the config.
 public class AmountRoutingRule extends AbstractRoutingRule {
 
     public static final String SMALL_ID = "SMALL_AMOUNT";
     public static final String LARGE_ID = "LARGE_AMOUNT";
-    public static final int SMALL_PRIORITY = 10;
-    public static final int LARGE_PRIORITY = 20;
 
     private final boolean upToLimit; // true: amount <= limit, false: amount > limit
 
@@ -21,14 +17,16 @@ public class AmountRoutingRule extends AbstractRoutingRule {
         this.upToLimit = upToLimit;
     }
 
-    // Amount up to and including the small payment limit goes to Provider B
+    // Amount up to and including the small payment limit goes to the small payment provider
     public static AmountRoutingRule smallPayments(RoutingConfig config) {
-        return new AmountRoutingRule(SMALL_ID, SMALL_PRIORITY, ProviderB.NAME, true, config);
+        return new AmountRoutingRule(SMALL_ID, config.getSmallPaymentPriority(),
+                config.getSmallPaymentProvider(), true, config);
     }
 
-    // Amount above the small payment limit goes to Provider A
+    // Amount above the small payment limit goes to the large payment provider
     public static AmountRoutingRule largePayments(RoutingConfig config) {
-        return new AmountRoutingRule(LARGE_ID, LARGE_PRIORITY, ProviderA.NAME, false, config);
+        return new AmountRoutingRule(LARGE_ID, config.getLargePaymentPriority(),
+                config.getLargePaymentProvider(), false, config);
     }
 
     @Override

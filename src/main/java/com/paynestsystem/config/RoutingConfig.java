@@ -11,10 +11,17 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
-// Every routing and risk threshold lives here, so the rules never hold magic numbers.
+// Every routing and risk setting lives here, so the rules never hold magic numbers or provider names.
 public final class RoutingConfig {
 
+    public static final int LOWEST_PRIMARY_PRIORITY = 1; // 0 belongs to the bank support gate
+    public static final int HIGHEST_PRIMARY_PRIORITY = 99; // 100 belongs to the fallback
+
     private final BigDecimal smallPaymentLimit; // amounts up to this go to the small-payment provider
+    private final String smallPaymentProvider; // provider for amounts up to the limit
+    private final int smallPaymentPriority; // when the small-amount rule runs, lower runs first
+    private final String largePaymentProvider; // provider for amounts above the limit
+    private final int largePaymentPriority; // when the large-amount rule runs
     private final Map<String, Set<String>> supportedBanks; // provider name -> banks it can process
     private final String fallbackProvider; // used only when the bank is supported but no primary qualifies
     private final BigDecimal mediumRiskAmount; // from this amount risk is at least MEDIUM
@@ -23,8 +30,11 @@ public final class RoutingConfig {
     private final int mediumRiskCount; // this many recent attempts makes risk MEDIUM
     private final int highRiskCount; // this many recent attempts makes risk HIGH
 
-    public RoutingConfig(BigDecimal smallPaymentLimit, Map<String, Set<String>> supportedBanks,
-            String fallbackProvider, BigDecimal mediumRiskAmount, BigDecimal highRiskAmount,
+    public RoutingConfig(BigDecimal smallPaymentLimit,
+            String smallPaymentProvider, int smallPaymentPriority,
+            String largePaymentProvider, int largePaymentPriority,
+            Map<String, Set<String>> supportedBanks, String fallbackProvider,
+            BigDecimal mediumRiskAmount, BigDecimal highRiskAmount,
             Duration velocityWindow, int mediumRiskCount, int highRiskCount) {
         requirePositive(smallPaymentLimit, "Small payment limit");
         requirePositive(mediumRiskAmount, "Medium risk amount");
@@ -44,8 +54,16 @@ public final class RoutingConfig {
         if (fallbackProvider == null || !supportedBanks.containsKey(fallbackProvider)) {
             throw new IllegalArgumentException("Fallback provider must be one of the configured providers.");
         }
+        requireConfiguredProvider(smallPaymentProvider, supportedBanks, "Small payment provider");
+        requireConfiguredProvider(largePaymentProvider, supportedBanks, "Large payment provider");
+        requirePrimaryPriority(smallPaymentPriority, "Small payment priority");
+        requirePrimaryPriority(largePaymentPriority, "Large payment priority");
 
         this.smallPaymentLimit = smallPaymentLimit.setScale(2, RoundingMode.HALF_UP);
+        this.smallPaymentProvider = smallPaymentProvider;
+        this.smallPaymentPriority = smallPaymentPriority;
+        this.largePaymentProvider = largePaymentProvider;
+        this.largePaymentPriority = largePaymentPriority;
         this.supportedBanks = copyBanks(supportedBanks);
         this.fallbackProvider = fallbackProvider;
         this.mediumRiskAmount = mediumRiskAmount.setScale(2, RoundingMode.HALF_UP);
@@ -63,6 +81,8 @@ public final class RoutingConfig {
 
         return new RoutingConfig(
                 new BigDecimal("500.00"),
+                ProviderB.NAME, 10, // small payments: Provider B, runs first
+                ProviderA.NAME, 20, // large payments: Provider A, runs second
                 banks,
                 ProviderA.NAME,
                 new BigDecimal("5000.00"),
@@ -90,6 +110,22 @@ public final class RoutingConfig {
 
     public BigDecimal getSmallPaymentLimit() {
         return smallPaymentLimit;
+    }
+
+    public String getSmallPaymentProvider() {
+        return smallPaymentProvider;
+    }
+
+    public int getSmallPaymentPriority() {
+        return smallPaymentPriority;
+    }
+
+    public String getLargePaymentProvider() {
+        return largePaymentProvider;
+    }
+
+    public int getLargePaymentPriority() {
+        return largePaymentPriority;
     }
 
     public Set<String> getSupportedBanks(String providerName) {
@@ -128,6 +164,20 @@ public final class RoutingConfig {
     private static void requirePositive(BigDecimal value, String label) {
         if (value == null || value.signum() <= 0) {
             throw new IllegalArgumentException(label + " must be greater than zero.");
+        }
+    }
+
+    private static void requireConfiguredProvider(String provider, Map<String, Set<String>> banks, String label) {
+        if (provider == null || !banks.containsKey(provider)) {
+            throw new IllegalArgumentException(label + " must be one of the configured providers.");
+        }
+    }
+
+    // Primary rules must run after the gate and before the fallback
+    private static void requirePrimaryPriority(int priority, String label) {
+        if (priority < LOWEST_PRIMARY_PRIORITY || priority > HIGHEST_PRIMARY_PRIORITY) {
+            throw new IllegalArgumentException(label + " must be between " + LOWEST_PRIMARY_PRIORITY
+                    + " and " + HIGHEST_PRIMARY_PRIORITY + ".");
         }
     }
 

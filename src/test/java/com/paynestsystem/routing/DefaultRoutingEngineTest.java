@@ -138,7 +138,8 @@ class DefaultRoutingEngineTest {
         assertEquals(ProviderB.NAME, decision.getProviderName()); // ALPHA comes before BETA
         assertEquals(List.of("ALPHA=match"), decision.getAppliedRules());
     }
-        @Test
+
+    @Test
     void laterPrimaryWinReasonAlsoNamesEarlierSkippedProvider() {
         RoutingRule alpha = new AlwaysRule("ALPHA", 10, ProviderB.NAME, config);
         RoutingRule beta = new AlwaysRule("BETA", 20, ProviderA.NAME, config);
@@ -155,6 +156,7 @@ class DefaultRoutingEngineTest {
     @Test
     void providerCPlugsInWithAConfigEntryAndOneRule() {
         RoutingConfig withC = new RoutingConfig(new BigDecimal("500.00"),
+                ProviderB.NAME, 10, ProviderA.NAME, 20,
                 Map.of(ProviderA.NAME, Set.of("ABSA", "CAPITEC", "FNB"),
                         ProviderB.NAME, Set.of("CAPITEC", "FNB"),
                         ProviderC.NAME, Set.of("AFRICAN_BANK")),

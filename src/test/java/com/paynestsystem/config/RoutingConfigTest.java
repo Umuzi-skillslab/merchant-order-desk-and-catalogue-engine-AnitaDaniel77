@@ -20,6 +20,10 @@ class RoutingConfigTest {
     @Test
     void defaultsHoldTheDocumentedValues() {
         assertEquals(new BigDecimal("500.00"), config.getSmallPaymentLimit());
+        assertEquals(ProviderB.NAME, config.getSmallPaymentProvider());
+        assertEquals(10, config.getSmallPaymentPriority());
+        assertEquals(ProviderA.NAME, config.getLargePaymentProvider());
+        assertEquals(20, config.getLargePaymentPriority());
         assertEquals(ProviderA.NAME, config.getFallbackProvider());
         assertEquals(new BigDecimal("5000.00"), config.getMediumRiskAmount());
         assertEquals(new BigDecimal("20000.00"), config.getHighRiskAmount());
@@ -52,19 +56,28 @@ class RoutingConfigTest {
     void invalidConfigIsRejected() {
         Map<String, Set<String>> banks = Map.of(ProviderA.NAME, Set.of("FNB"));
         BigDecimal limit = new BigDecimal("500");
+        BigDecimal medium = new BigDecimal("5000");
+        BigDecimal high = new BigDecimal("20000");
         Duration window = Duration.ofMinutes(10);
+        String a = ProviderA.NAME;
 
         // medium risk amount not below high
-        assertThrows(IllegalArgumentException.class, () -> new RoutingConfig(limit, banks, ProviderA.NAME,
-                new BigDecimal("20000"), new BigDecimal("5000"), window, 3, 5));
+        assertThrows(IllegalArgumentException.class,
+                () -> new RoutingConfig(limit, a, 10, a, 20, banks, a, high, medium, window, 3, 5));
         // fallback provider that is not configured
-        assertThrows(IllegalArgumentException.class, () -> new RoutingConfig(limit, banks, ProviderB.NAME,
-                new BigDecimal("5000"), new BigDecimal("20000"), window, 3, 5));
+        assertThrows(IllegalArgumentException.class,
+                () -> new RoutingConfig(limit, a, 10, a, 20, banks, ProviderB.NAME, medium, high, window, 3, 5));
         // medium count not below high count
-        assertThrows(IllegalArgumentException.class, () -> new RoutingConfig(limit, banks, ProviderA.NAME,
-                new BigDecimal("5000"), new BigDecimal("20000"), window, 5, 5));
+        assertThrows(IllegalArgumentException.class,
+                () -> new RoutingConfig(limit, a, 10, a, 20, banks, a, medium, high, window, 5, 5));
         // zero small payment limit
-        assertThrows(IllegalArgumentException.class, () -> new RoutingConfig(BigDecimal.ZERO, banks, ProviderA.NAME,
-                new BigDecimal("5000"), new BigDecimal("20000"), window, 3, 5));
+        assertThrows(IllegalArgumentException.class,
+                () -> new RoutingConfig(BigDecimal.ZERO, a, 10, a, 20, banks, a, medium, high, window, 3, 5));
+        // small payment provider that is not configured
+        assertThrows(IllegalArgumentException.class,
+                () -> new RoutingConfig(limit, ProviderB.NAME, 10, a, 20, banks, a, medium, high, window, 3, 5));
+        // primary priority in the fallback slot
+        assertThrows(IllegalArgumentException.class,
+                () -> new RoutingConfig(limit, a, 10, a, 100, banks, a, medium, high, window, 3, 5));
     }
 }
