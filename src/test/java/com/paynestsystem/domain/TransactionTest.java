@@ -37,4 +37,11 @@ class TransactionTest {
         assertThrows(IllegalArgumentException.class, () -> new Transaction(BigDecimal.TEN, " ", NOW));
         assertThrows(IllegalArgumentException.class, () -> new Transaction(BigDecimal.TEN, "FNB", null));
     }
+
+    @Test
+    void amountThatRoundsToZeroCentsIsRejected() {
+        assertThrows(IllegalArgumentException.class, () -> new Transaction(new BigDecimal("0.004"), "FNB", NOW));
+        Transaction smallest = new Transaction(new BigDecimal("0.005"), "FNB", NOW);
+        assertEquals(new BigDecimal("0.01"), smallest.getAmount());
+    }
 }

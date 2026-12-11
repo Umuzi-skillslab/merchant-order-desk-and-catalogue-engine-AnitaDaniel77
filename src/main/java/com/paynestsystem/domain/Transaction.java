@@ -13,8 +13,12 @@ public final class Transaction {
     private final Instant timestamp; // the moment the attempt was made
 
     public Transaction(BigDecimal amount, String bank, Instant timestamp) {
-        if (amount == null || amount.signum() <= 0) {
-            throw new IllegalArgumentException("Amount must be greater than zero.");
+        if (amount == null) {
+            throw new IllegalArgumentException("Amount is required.");
+        }
+        BigDecimal rounded = amount.setScale(2, RoundingMode.HALF_UP); // round to cents first
+        if (rounded.signum() <= 0) {
+            throw new IllegalArgumentException("Amount must be at least R0.01 after rounding to cents.");
         }
         if (bank == null || bank.isBlank()) {
             throw new IllegalArgumentException("Bank is required.");
@@ -22,7 +26,7 @@ public final class Transaction {
         if (timestamp == null) {
             throw new IllegalArgumentException("Timestamp is required.");
         }
-        this.amount = amount.setScale(2, RoundingMode.HALF_UP); // always two decimals, like cents
+        this.amount = rounded; // always two decimals, like cents
         this.bank = bank.trim().toUpperCase(Locale.ROOT); // " capitec " and "CAPITEC" mean the same bank
         this.timestamp = timestamp;
     }
