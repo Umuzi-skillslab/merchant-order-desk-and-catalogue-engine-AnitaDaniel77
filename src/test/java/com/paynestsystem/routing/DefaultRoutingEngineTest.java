@@ -172,6 +172,32 @@ class DefaultRoutingEngineTest {
         assertFalse(decision.isFallbackUsed());
     }
 
+        @Test
+    void customConfigMovesTheLimitAndSwapsTheProviders() {
+        RoutingConfig custom = new RoutingConfig(new BigDecimal("1000.00"),
+                ProviderA.NAME, 10, ProviderB.NAME, 20,
+                Map.of(ProviderA.NAME, Set.of("ABSA", "FNB"),
+                        ProviderB.NAME, Set.of("FNB")),
+                ProviderA.NAME, new BigDecimal("5000.00"), new BigDecimal("20000.00"),
+                Duration.ofMinutes(10), 3, 5);
+        DefaultRoutingEngine customEngine = new DefaultRoutingEngine(standardRules(custom),
+                List.of(new ProviderA(custom), new ProviderB(custom)));
+
+        RouteDecision atLimit = customEngine.route(tx("1000.00", "FNB"));
+        assertEquals(ProviderA.NAME, atLimit.getProviderName());
+        assertEquals("amount <= R1000.00 routes to PROVIDER_A", atLimit.getReason());
+
+        RouteDecision oneCentOver = customEngine.route(tx("1000.01", "FNB"));
+        assertEquals(ProviderB.NAME, oneCentOver.getProviderName());
+        assertEquals(List.of("BANK_SUPPORT=match", "SMALL_AMOUNT=no-match", "LARGE_AMOUNT=match"),
+                oneCentOver.getAppliedRules());
+        assertEquals("amount > R1000.00 routes to PROVIDER_B", oneCentOver.getReason());
+
+        // with the defaults R400 goes to Provider B, here the config sends it to Provider A
+        assertEquals(ProviderB.NAME, engine.route(tx("400.00", "FNB")).getProviderName());
+        assertEquals(ProviderA.NAME, customEngine.route(tx("400.00", "FNB")).getProviderName());
+    }
+
     @Test
     void invalidEngineSetupIsRejected() {
         assertThrows(IllegalArgumentException.class, () -> new DefaultRoutingEngine(List.of(), List.of(providerA)));
